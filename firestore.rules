@@ -1,0 +1,369 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core helper primitives
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'chhangusahu53@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validation Blueprints
+    function isValidUserProfile(d) {
+      return d.keys().hasAll([
+          'uid', 'email', 'displayName', 'role', 'plan', 'billingCycle',
+          'creditsUsed', 'creditsLimit', 'liveSessionsUsed', 'liveSessionsLimit',
+          'preferredLanguage', 'defaultFormat', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'uid', 'email', 'displayName', 'role', 'plan', 'billingCycle',
+          'creditsUsed', 'creditsLimit', 'liveSessionsUsed', 'liveSessionsLimit',
+          'preferredLanguage', 'defaultFormat', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.uid) &&
+        isValidString(d.email, 3, 200) &&
+        isValidString(d.displayName, 1, 120) &&
+        d.role in ['user', 'admin'] &&
+        d.plan in ['free', 'creator', 'studio'] &&
+        d.billingCycle in ['monthly', 'yearly'] &&
+        d.creditsUsed is number && d.creditsUsed >= 0 && d.creditsUsed <= 999999999 &&
+        d.creditsLimit is number && d.creditsLimit >= 0 && d.creditsLimit <= 999999999 &&
+        d.liveSessionsUsed is number && d.liveSessionsUsed >= 0 && d.liveSessionsUsed <= 9999999 &&
+        d.liveSessionsLimit is number && d.liveSessionsLimit >= 0 && d.liveSessionsLimit <= 9999999 &&
+        isValidString(d.preferredLanguage, 2, 20) &&
+        d.defaultFormat in ['wav', 'mp3'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidGeneration(d) {
+      return d.keys().hasAll([
+          'ownerId', 'title', 'textPreview', 'voiceId', 'voiceName',
+          'language', 'style', 'emotion', 'speed', 'pitch',
+          'durationSec', 'charCount', 'modelUsed', 'isSaved',
+          'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'ownerId', 'title', 'textPreview', 'voiceId', 'voiceName',
+          'language', 'style', 'emotion', 'speed', 'pitch',
+          'durationSec', 'charCount', 'modelUsed', 'isSaved',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.ownerId) &&
+        isValidString(d.title, 1, 140) &&
+        isValidString(d.textPreview, 1, 1200) &&
+        isValidString(d.voiceId, 1, 80) &&
+        isValidString(d.voiceName, 1, 80) &&
+        isValidString(d.language, 2, 20) &&
+        isValidString(d.style, 1, 60) &&
+        isValidString(d.emotion, 1, 60) &&
+        d.speed is number && d.speed >= 0.5 && d.speed <= 2.0 &&
+        d.pitch is number && d.pitch >= -10 && d.pitch <= 10 &&
+        d.durationSec is number && d.durationSec >= 0 && d.durationSec <= 7200 &&
+        d.charCount is number && d.charCount >= 1 && d.charCount <= 1000000 &&
+        isValidString(d.modelUsed, 1, 80) &&
+        d.isSaved is bool &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidDownload(d) {
+      return d.keys().hasAll(['ownerId', 'generationId', 'title', 'format', 'charCount', 'createdAt']) &&
+        d.keys().hasOnly(['ownerId', 'generationId', 'title', 'format', 'charCount', 'createdAt']) &&
+        isValidId(d.ownerId) &&
+        isValidString(d.generationId, 1, 128) &&
+        isValidString(d.title, 1, 140) &&
+        d.format in ['wav', 'mp3'] &&
+        d.charCount is number && d.charCount >= 0 && d.charCount <= 1000000 &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidVoiceProfile(d) {
+      return d.keys().hasAll([
+          'ownerId', 'name', 'kind', 'gender', 'language',
+          'baseVoice', 'description', 'consentGiven', 'consentOwnerName',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'ownerId', 'name', 'kind', 'gender', 'language',
+          'baseVoice', 'description', 'consentGiven', 'consentOwnerName',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.ownerId) &&
+        isValidString(d.name, 1, 80) &&
+        d.kind in ['designed', 'cloned'] &&
+        d.gender in ['female', 'male', 'neutral'] &&
+        isValidString(d.language, 2, 20) &&
+        isValidString(d.baseVoice, 1, 60) &&
+        isValidString(d.description, 1, 500) &&
+        d.consentGiven is bool &&
+        isValidString(d.consentOwnerName, 0, 120) &&
+        (d.kind == 'designed' || d.consentGiven == true) &&
+        d.status in ['active', 'draft'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidInterviewSession(d) {
+      return d.keys().hasAll([
+          'ownerId', 'role', 'question', 'durationSec', 'wordCount', 'wpm',
+          'pacingVerdict', 'pacingNote', 'clarityNote', 'fillerNote',
+          'strengths', 'nextTip', 'improvedOpening', 'transcriptPreview', 'createdAt'
+        ]) &&
+        d.keys().hasOnly([
+          'ownerId', 'role', 'question', 'durationSec', 'wordCount', 'wpm',
+          'pacingVerdict', 'pacingNote', 'clarityNote', 'fillerNote',
+          'strengths', 'nextTip', 'improvedOpening', 'transcriptPreview', 'createdAt'
+        ]) &&
+        isValidId(d.ownerId) &&
+        isValidString(d.role, 1, 80) &&
+        isValidString(d.question, 1, 400) &&
+        d.durationSec is number && d.durationSec >= 0 && d.durationSec <= 7200 &&
+        d.wordCount is number && d.wordCount >= 0 && d.wordCount <= 20000 &&
+        d.wpm is number && d.wpm >= 0 && d.wpm <= 500 &&
+        isValidString(d.pacingVerdict, 1, 60) &&
+        isValidString(d.pacingNote, 1, 400) &&
+        isValidString(d.clarityNote, 1, 400) &&
+        isValidString(d.fillerNote, 1, 400) &&
+        d.strengths is list && d.strengths.size() <= 5 &&
+        (d.strengths.size() == 0 || d.strengths[0] is string) &&
+        isValidString(d.nextTip, 1, 300) &&
+        isValidString(d.improvedOpening, 1, 400) &&
+        isValidString(d.transcriptPreview, 0, 2000) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidPlanRequest(d) {
+      return d.keys().hasAll([
+          'ownerId', 'email', 'plan', 'billingCycle', 'amountInr',
+          'paymentMethod', 'status', 'createdAt'
+        ]) &&
+        d.keys().hasOnly([
+          'ownerId', 'email', 'plan', 'billingCycle', 'amountInr',
+          'paymentMethod', 'status', 'createdAt'
+        ]) &&
+        isValidId(d.ownerId) &&
+        isValidString(d.email, 3, 200) &&
+        d.plan in ['creator', 'studio'] &&
+        d.billingCycle in ['monthly', 'yearly'] &&
+        d.amountInr is number && d.amountInr >= 0 && d.amountInr <= 500000 &&
+        d.paymentMethod in ['upi', 'card', 'netbanking'] &&
+        d.status in ['pending', 'active', 'cancelled'] &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(d) {
+      return d.keys().hasAll(['ownerId', 'category', 'summary', 'createdAt']) &&
+        d.keys().hasOnly(['ownerId', 'category', 'summary', 'createdAt']) &&
+        isValidId(d.ownerId) &&
+        d.category in ['generation', 'download', 'coach', 'voice', 'plan'] &&
+        isValidString(d.summary, 1, 240) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidSystemSettings(d) {
+      return d.keys().hasAll([
+          'freeCharLimit', 'creatorCharLimit', 'studioCharLimit',
+          'freeLiveLimit', 'creatorLiveLimit', 'studioLiveLimit',
+          'defaultModel', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'freeCharLimit', 'creatorCharLimit', 'studioCharLimit',
+          'freeLiveLimit', 'creatorLiveLimit', 'studioLiveLimit',
+          'defaultModel', 'updatedAt'
+        ]) &&
+        d.freeCharLimit is number && d.freeCharLimit >= 1000 && d.freeCharLimit <= 5000000 &&
+        d.creatorCharLimit is number && d.creatorCharLimit >= 1000 && d.creatorCharLimit <= 5000000 &&
+        d.studioCharLimit is number && d.studioCharLimit >= 1000 && d.studioCharLimit <= 10000000 &&
+        d.freeLiveLimit is number && d.freeLiveLimit >= 1 && d.freeLiveLimit <= 10000 &&
+        d.creatorLiveLimit is number && d.creatorLiveLimit >= 1 && d.creatorLiveLimit <= 10000 &&
+        d.studioLiveLimit is number && d.studioLiveLimit >= 1 && d.studioLiveLimit <= 50000 &&
+        isValidString(d.defaultModel, 1, 80) &&
+        d.updatedAt is timestamp;
+    }
+
+    // Users collection (PII strictly owner or admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            incoming().role == 'user' &&
+            incoming().plan == 'free' &&
+            incoming().creditsUsed == 0 &&
+            incoming().creditsLimit <= 99999999 &&
+            incoming().liveSessionsUsed == 0 &&
+            incoming().liveSessionsLimit <= 999999
+          )
+        );
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().plan == existing().plan &&
+            incoming().creditsLimit == existing().creditsLimit &&
+            incoming().liveSessionsLimit == existing().liveSessionsLimit &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'preferredLanguage', 'defaultFormat',
+              'creditsUsed', 'liveSessionsUsed', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admin markers
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Voice generation records
+    match /generations/{genId} {
+      allow get: if isValidId(genId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(genId) &&
+        isValidGeneration(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(genId) &&
+        isValidGeneration(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isSaved', 'title', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(genId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Download audit records
+    match /downloads/{downloadId} {
+      allow get: if isValidId(downloadId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(downloadId) &&
+        isValidDownload(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(downloadId) && isAdmin() && isValidDownload(incoming());
+      allow delete: if isValidId(downloadId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Custom & consent-gated cloned voice profiles
+    match /voiceProfiles/{profileId} {
+      allow get: if isValidId(profileId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(profileId) &&
+        isValidVoiceProfile(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(profileId) &&
+        isValidVoiceProfile(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(profileId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Live interview coach sessions
+    match /interviewSessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(sessionId) &&
+        isValidInterviewSession(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(sessionId) && isAdmin() && isValidInterviewSession(incoming());
+      allow delete: if isValidId(sessionId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Subscription checkout requests (INR)
+    match /planRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() &&
+        isValidId(requestId) &&
+        isValidPlanRequest(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(requestId) &&
+        isAdmin() &&
+        isValidPlanRequest(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(requestId) && isAdmin();
+    }
+
+    // Activity logs for admin monitoring
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isVerified() &&
+        isValidId(logId) &&
+        isValidActivityLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // Public non-PII system limits
+    match /systemSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update, delete: if isValidId(settingId) && isAdmin() && isValidSystemSettings(incoming());
+    }
+  }
+}

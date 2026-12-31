@@ -1,0 +1,6 @@
+{
+  "name": "VoxForge AI",
+  "description": "AI voice generation studio with multilingual Gemini text-to-speech, live voice interview coaching with pacing and clarity feedback, WAV/MP3 downloads, creator presets, user dashboard, and admin console.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

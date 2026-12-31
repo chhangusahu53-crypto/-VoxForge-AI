@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, subscription tier, credit consumption, and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "plan": { "type": "string", "enum": ["free", "creator", "studio"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "creditsUsed": { "type": "number" },
+        "creditsLimit": { "type": "number" },
+        "liveSessionsUsed": { "type": "number" },
+        "liveSessionsLimit": { "type": "number" },
+        "preferredLanguage": { "type": "string", "maxLength": 20 },
+        "defaultFormat": { "type": "string", "enum": ["wav", "mp3"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "plan", "billingCycle", "creditsUsed", "creditsLimit", "liveSessionsUsed", "liveSessionsLimit", "preferredLanguage", "defaultFormat", "createdAt", "updatedAt"]
+    },
+    "GenerationRecord": {
+      "title": "GenerationRecord",
+      "description": "Metadata for a generated AI text-to-speech audio clip (actual WAV audio cached in browser IndexedDB).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "textPreview": { "type": "string", "maxLength": 1200 },
+        "voiceId": { "type": "string", "maxLength": 80 },
+        "voiceName": { "type": "string", "maxLength": 80 },
+        "language": { "type": "string", "maxLength": 20 },
+        "style": { "type": "string", "maxLength": 60 },
+        "emotion": { "type": "string", "maxLength": 60 },
+        "speed": { "type": "number" },
+        "pitch": { "type": "number" },
+        "durationSec": { "type": "number" },
+        "charCount": { "type": "number" },
+        "modelUsed": { "type": "string", "maxLength": 80 },
+        "isSaved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "textPreview", "voiceId", "voiceName", "language", "style", "emotion", "speed", "pitch", "durationSec", "charCount", "modelUsed", "isSaved", "createdAt", "updatedAt"]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "Audit log of WAV or MP3 downloads initiated by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "generationId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 140 },
+        "format": { "type": "string", "enum": ["wav", "mp3"] },
+        "charCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "generationId", "title", "format", "charCount", "createdAt"]
+    },
+    "VoiceProfile": {
+      "title": "VoiceProfile",
+      "description": "Custom voice design or consent-gated voice cloning profile metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["designed", "cloned"] },
+        "gender": { "type": "string", "enum": ["female", "male", "neutral"] },
+        "language": { "type": "string", "maxLength": 20 },
+        "baseVoice": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 500 },
+        "consentGiven": { "type": "boolean" },
+        "consentOwnerName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "draft"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "kind", "gender", "language", "baseVoice", "description", "consentGiven", "consentOwnerName", "status", "createdAt", "updatedAt"]
+    },
+    "InterviewSession": {
+      "title": "InterviewSession",
+      "description": "Saved live voice interview practice session with concise pacing and clarity notes.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "maxLength": 80 },
+        "question": { "type": "string", "maxLength": 400 },
+        "durationSec": { "type": "number" },
+        "wordCount": { "type": "number" },
+        "wpm": { "type": "number" },
+        "pacingVerdict": { "type": "string", "maxLength": 60 },
+        "pacingNote": { "type": "string", "maxLength": 400 },
+        "clarityNote": { "type": "string", "maxLength": 400 },
+        "fillerNote": { "type": "string", "maxLength": 400 },
+        "strengths": { "type": "array", "maxLength": 5 },
+        "nextTip": { "type": "string", "maxLength": 300 },
+        "improvedOpening": { "type": "string", "maxLength": 400 },
+        "transcriptPreview": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "role", "question", "durationSec", "wordCount", "wpm", "pacingVerdict", "pacingNote", "clarityNote", "fillerNote", "strengths", "nextTip", "improvedOpening", "transcriptPreview", "createdAt"]
+    },
+    "PlanRequest": {
+      "title": "PlanRequest",
+      "description": "Subscription checkout record for INR Free, Creator Pro, and Studio Ultra plans.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "plan": { "type": "string", "enum": ["creator", "studio"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "amountInr": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["upi", "card", "netbanking"] },
+        "status": { "type": "string", "enum": ["pending", "active", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "email", "plan", "billingCycle", "amountInr", "paymentMethod", "status", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Platform activity event recorded for admin monitoring.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "enum": ["generation", "download", "coach", "voice", "plan"] },
+        "summary": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "category", "summary", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Admin-managed plan character limits and studio defaults.",
+      "type": "object",
+      "properties": {
+        "freeCharLimit": { "type": "number" },
+        "creatorCharLimit": { "type": "number" },
+        "studioCharLimit": { "type": "number" },
+        "freeLiveLimit": { "type": "number" },
+        "creatorLiveLimit": { "type": "number" },
+        "studioLiveLimit": { "type": "number" },
+        "defaultModel": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["freeCharLimit", "creatorCharLimit", "studioCharLimit", "freeLiveLimit", "creatorLiveLimit", "studioLiveLimit", "defaultModel", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles and usage quotas (PII restricted to owner or admin)."
+    },
+    "/admins/{userId}": {
+      "schema": { "type": "object" },
+      "description": "Admin role markers managed solely by administrators."
+    },
+    "/generations/{genId}": {
+      "schema": { "$ref": "#/entities/GenerationRecord" },
+      "description": "Text-to-speech generation metadata scoped to ownerId."
+    },
+    "/downloads/{downloadId}": {
+      "schema": { "$ref": "#/entities/DownloadRecord" },
+      "description": "WAV and MP3 download history scoped to ownerId."
+    },
+    "/voiceProfiles/{profileId}": {
+      "schema": { "$ref": "#/entities/VoiceProfile" },
+      "description": "Custom voice design and consent-gated voice cloning profiles."
+    },
+    "/interviewSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/InterviewSession" },
+      "description": "Live voice interview coaching sessions and pacing/clarity feedback."
+    },
+    "/planRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/PlanRequest" },
+      "description": "INR subscription checkout and upgrade requests."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Activity stream visible to admins and record owners."
+    },
+    "/systemSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/SystemSettings" },
+      "description": "Publicly readable non-PII plan limits managed by admins."
+    }
+  }
+}
